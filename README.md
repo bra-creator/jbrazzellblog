@@ -36,3 +36,6 @@ Before public launch: confirm a subscription with an address you control, publis
 
 ## Site settings
 Open /admin/settings to edit the blog title and subtitle. Defaults are the requested blog title and subtitle. Changes are stored in D1, escaped in the website and RSS, and require no redeployment. The current blog title is also used in outgoing emails. Blank subtitle hides it in the header.
+
+## Comments
+Published blog posts and reposts accept public plain-text comments with a display name, no account or email address required. Comments appear immediately. The homepage links to each post's comment section. Open /admin/comments to review and permanently delete comments. Admin authentication and same-origin checks apply to deletion. Comments are escaped, limited to 2,000 characters, and protected by a honeypot and hourly rate limits (five per IP and 100 globally). Temporary pseudonymous rate-limit records expire within two hours and are cleaned on comment submission and hourly cron. The comment database tables are created automatically. Test comment submission, rendering, and deletion on the deployed site; verify anonymous requests cannot delete comments and draft posts do not accept comments.
