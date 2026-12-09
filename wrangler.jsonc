@@ -10,5 +10,10 @@
       "binding": "DB",
       "database_name": "jbrazzellblog-db"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  }
 }
