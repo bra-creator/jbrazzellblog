@@ -1,4 +1,4 @@
-# J Brazzell Blog
+# Insert title here - the blog of J B Razzell
 
 Two post types: original articles with inline uploaded photos, and standalone URL reposts. Public chronological feed, RSS, search, private draft editor and preview.
 
@@ -18,3 +18,18 @@ npm run check
 npm run dev
 
 Local secrets go in .dev.vars (git-ignored). Live deployment and end-to-end checks are required before use.
+
+## Email subscriptions
+The public subscription form is disabled until all four runtime settings below exist. Use a Resend account and verify a domain that you own; set up SPF/DKIM and a working reply/contact mailbox. Configure in Worker Settings > Variables and Secrets:
+
+- RESEND_API_KEY: Secret, sending-access key restricted to the verified domain if available.
+- EMAIL_FROM: Text, e.g. J B Razzell <updates@your-verified-domain.example> (replace with real verified address).
+- EMAIL_CONTACT: Text, real monitored email address for replies and privacy requests.
+- BLOG_URL: Text, canonical HTTPS origin of the deployed blog (no path).
+
+Never place credentials in GitHub. Disable Resend open/click tracking for this sender if enabled. Check processor agreements and the privacy notice before opening subscriptions. Configure Cloudflare rate limiting on POST /subscribe if available; application limits confirmation requests to three per IP and 20 globally per UTC day.
+
+The Worker cron runs each minute. New posts are queued atomically with publication, and become eligible after 30 minutes. Only subscribers who confirmed before publication are eligible. Each recipient gets a separate email; edits don't resend and draft posts aren't sent. Republishing a previously queued article does not send twice. Existing published posts are not backfilled. Delivery may be delayed by quota, errors, or backlog; the retry window ends 20 hours after publication, and delivery status is visible in /admin/subscribers. The worker processes at most eight recipients per invocation. Resend's free plan limits apply; check quota and bounces/complaints in Resend dashboard. No webhook-based bounce management is implemented yet; monitor provider suppression and remove problematic recipients as needed.
+
+Before public launch: confirm a subscription with an address you control, publish a test update, verify no email is sent before 30 minutes, confirm receipt and unsubscribe, publish another test update and confirm the unsubscribed address receives nothing. Test that drafts and edits don't send, and that subscriber details cannot be accessed without admin authentication. Use a staging deployment or avoid publishing test content on the public blog.
+
