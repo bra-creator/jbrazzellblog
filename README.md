@@ -33,3 +33,6 @@ The Worker cron runs each minute. New posts are queued atomically with publicati
 
 Before public launch: confirm a subscription with an address you control, publish a test update, verify no email is sent before 30 minutes, confirm receipt and unsubscribe, publish another test update and confirm the unsubscribed address receives nothing. Test that drafts and edits don't send, and that subscriber details cannot be accessed without admin authentication. Use a staging deployment or avoid publishing test content on the public blog.
 
+
+## Site settings
+Open /admin/settings to edit the blog title and subtitle. Defaults are the requested blog title and subtitle. Changes are stored in D1, escaped in the website and RSS, and require no redeployment. The current blog title is also used in outgoing emails. Blank subtitle hides it in the header.
