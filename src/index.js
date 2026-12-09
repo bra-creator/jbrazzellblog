@@ -10,9 +10,127 @@ function decode(s){return s.replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt|nbsp
 async function preview(input,env){const link=url(input);if(!link)throw Error('Enter a public HTTPS URL.');const fallback={link,title:new URL(link).hostname,description:'',image:'',site:new URL(link).hostname};if(!env.MICROLINK_ENABLED||env.MICROLINK_ENABLED!=='true')return fallback;try{const endpoint=new URL('https://api.microlink.io/');endpoint.searchParams.set('url',link);const r=await fetch(endpoint,{signal:AbortSignal.timeout(8000),headers:env.MICROLINK_API_KEY?{'x-api-key':env.MICROLINK_API_KEY}:{}});if(!r.ok)return fallback;const j=await r.json(),d=j.data;if(j.status!=='success'||!d)return fallback;const final=url(d.url)||link;return {link:final,title:String(d.title||fallback.title).slice(0,300),description:String(d.description||'').slice(0,600),image:url(d.image?.url)||'',site:String(d.publisher||new URL(final).hostname).slice(0,150)}}catch{return fallback}}
 function inline(s){let out='',i=0;for(const m of s.matchAll(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\(https:\/\/[^\s)]+\))/g)){out+=esc(s.slice(i,m.index));const t=m[0];if(t.startsWith('**'))out+='<strong>'+esc(t.slice(2,-2))+'</strong>';else if(t.startsWith('*'))out+='<em>'+esc(t.slice(1,-1))+'</em>';else{const p=t.match(/^\[([^\]]+)\]\((.+)\)$/),u=url(p[2]);out+=u?'<a href="'+esc(u)+'" rel="noopener noreferrer">'+esc(p[1])+'</a>':esc(t)}i=m.index+t.length}return out+esc(s.slice(i))}
 function render(p,admin=false){return p.body.split(/\n\s*\n/).filter(Boolean).map(x=>{const m=x.trim().match(/^!\[([^\]\n]*)\]\(photo:([a-f0-9-]{36})\)$/);if(m)return '<img loading="lazy" src="'+(admin?'/admin/photo/':'/photo/')+esc(p.id)+'/'+esc(m[2])+'" alt="'+esc(m[1])+'">';if(/^#{1,3} /.test(x)&&!x.includes('\n'))return '<h2>'+inline(x.replace(/^#{1,3} /,''))+'</h2>';return '<p>'+inline(x)+'</p>'}).join('')}
-function card(p,admin=false){const date=p.published?new Date(p.published).toLocaleDateString('en-GB',{dateStyle:'long',timeZone:'UTC'}):'Draft';return '<article><small>'+esc(date)+' · '+(p.kind==='link'?'Repost':'Blog post')+'</small>'+(p.kind==='link'?'<a class="preview" href="'+esc(url(p.link)||'#')+'" target="_blank" rel="noopener noreferrer">'+(url(p.image)?'<img loading="lazy" src="'+esc(p.image)+'" alt="">':'')+'<div class="details"><small>'+esc(p.site)+'</small><h2>'+esc(p.title)+'</h2><p>'+esc(p.description)+'</p><small>Read original article ↗</small></div></a>':'<h2><a href="/post/'+esc(p.id)+'">'+esc(p.title)+'</a></h2><div class="body">'+render(p,admin)+'</div>')+'<p><a href="'+(admin?'/admin/edit/':'/post/')+esc(p.id)+'">'+(admin?'Edit':'Permalink')+'</a></p></article>'}
-const editorScript=String.raw`const f=document.querySelector('#editor'),b=document.querySelector('#body'),s=document.querySelector('#notice'),upload=document.querySelector('#upload');if(upload)upload.addEventListener('change',async()=>{for(const file of upload.files){if(file.size>1500000){s.textContent='Image exceeds 1.5 MB; resize it first.';continue}const fd=new FormData();fd.append('image',file);fd.append('id',f.elements.id.value);s.textContent='Uploading image…';try{const r=await fetch('/admin/upload',{method:'POST',body:fd}),j=await r.json();if(!r.ok)throw Error(j.error);const at=b.selectionStart,marker='\n\n![] (photo:'+j.id+')\n\n';b.setRangeText(marker.replace('] (',']('),at,b.selectionEnd,'end');s.textContent='Image inserted. Save draft or publish to keep your changes.'}catch(e){s.textContent=e.message}}upload.value=''});const pv=document.querySelector('#preview');if(pv)pv.addEventListener('click',async()=>{s.textContent='Retrieving preview…';const fd=new URLSearchParams({link:f.elements.link.value});try{const r=await fetch('/admin/preview-link',{method:'POST',body:fd}),j=await r.json();if(!r.ok)throw Error(j.error);const el=document.querySelector('#linkcard');el.replaceChildren();const h=document.createElement('h2');h.textContent=j.title;el.append(h);const p=document.createElement('p');p.textContent=j.description;el.append(p);const a=document.createElement('small');a.textContent=j.site;el.append(a);if(j.image){const i=document.createElement('img');i.src=j.image;i.alt='';el.prepend(i)}s.textContent='Preview ready.'}catch(e){s.textContent=e.message}});document.querySelectorAll('[data-format]').forEach(btn=>btn.addEventListener('click',()=>{const a=b.selectionStart,z=b.selectionEnd,t=b.value.slice(a,z),m=btn.dataset.format;b.setRangeText(m+t+m,a,z,'end');b.focus()}));`;
-function editor(p){const link=p.kind==='link';return '<h1>'+(link?'Repost article':'Blog post')+'</h1><form id="editor" method="post" action="/admin/save"><input type="hidden" name="id" value="'+esc(p.id)+'">'+(link?'<label for="link">Article URL</label><input id="link" name="link" type="url" required value="'+esc(p.link)+'"><div class="actions"><button type="button" id="preview" class="secondary">Preview link</button></div><div id="linkcard" class="panel"></div>':'<label for="title">Title</label><input id="title" name="title" maxlength="200" required value="'+esc(p.title)+'"><label for="body">Article text</label><div class="actions"><button type="button" class="secondary" data-format="**">Bold</button><button type="button" class="secondary" data-format="*">Italic</button></div><textarea id="body" name="body" maxlength="50000">'+esc(p.body)+'</textarea><label for="upload">Insert image at cursor</label><input id="upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><p class="muted">Up to 1.5 MB per image. Separate paragraphs with blank lines. Change the text inside the image marker brackets to add alt text.</p>')+'<p id="notice" aria-live="polite"></p><div class="actions"><button name="action" value="draft" class="secondary">Save draft</button><button name="action" value="publish">Publish</button></div></form><p><a href="/admin">Back to posts</a></p>'}
+function card(p,admin=false){const date=p.published?new Date(p.published).toLocaleDateString('en-GB',{dateStyle:'long',timeZone:'UTC'}):'Draft';return '<article><small>'+esc(date)+' · '+(p.kind==='link'?'Repost':'Blog post')+'</small>'+(p.kind==='link'?'<a class="preview" href="'+esc(url(p.link)||'#')+'" target="_blank" rel="noopener noreferrer">'+(url(p.image)?'<img loading="lazy" src="'+esc(p.image)+'" alt="">':'')+'<div class="details"><small>'+esc(p.site)+'</small><h2>'+esc(p.title)+'</h2><p class="body">'+esc(p.description||p.link)+'</p><small>Read original article ↗</small></div></a>':'<h2><a href="/post/'+esc(p.id)+'">'+esc(p.title)+'</a></h2><div class="body">'+render(p,admin)+'</div>')+'<p><a href="'+(admin?'/admin/edit/':'/post/')+esc(p.id)+'">'+(admin?'Edit':'Permalink')+'</a></p></article>'}
+const maxPhotoBytes = 1_500_000;
+const editorScript = String.raw`
+const form = document.querySelector('#editor');
+const body = document.querySelector('#body');
+const notice = document.querySelector('#notice');
+const upload = document.querySelector('#upload');
+const maxPhotoBytes = ${maxPhotoBytes};
+
+async function postForm(path, fields) {
+  const response = await fetch(path, { method: 'POST', body: fields });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'The request failed.');
+  return data;
+}
+
+async function preparePhoto(file) {
+  if (file.size <= maxPhotoBytes) return file;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('This file must be 1.5 MB or smaller.');
+  }
+
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement('canvas');
+    const drawing = canvas.getContext('2d');
+    if (!drawing) throw new Error('Your browser could not resize this image.');
+    const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+    const scale = Math.min(1, 2048 / Math.max(image.width, image.height));
+    for (const reduction of [1, 0.75, 0.5]) {
+      canvas.width = Math.max(1, Math.round(image.width * scale * reduction));
+      canvas.height = Math.max(1, Math.round(image.height * scale * reduction));
+      drawing.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const resized = await new Promise(resolve => canvas.toBlob(resolve, type, 0.85));
+      if (resized?.size && resized.size <= maxPhotoBytes) return resized;
+    }
+    throw new Error('The resized image still exceeds 1.5 MB.');
+  } finally {
+    image.close();
+  }
+}
+
+if (upload) {
+  form.addEventListener('submit', event => {
+    if (upload.disabled) event.preventDefault();
+  });
+  upload.addEventListener('change', async () => {
+    const files = [...upload.files];
+    if (!files.length) return;
+
+    const cursor = body.selectionStart;
+    const buttons = [...form.querySelectorAll('button')];
+    const markers = [];
+    const errors = [];
+    upload.disabled = body.readOnly = true;
+    buttons.forEach(button => { button.disabled = true; });
+
+    try {
+      for (const file of files) {
+        notice.textContent = 'Preparing and uploading ' + file.name + '…';
+        try {
+          const fields = new FormData();
+          fields.append('image', await preparePhoto(file), file.name);
+          fields.append('id', form.elements.id.value);
+          const photo = await postForm('/admin/upload', fields);
+          markers.push('![](photo:' + photo.id + ')');
+        } catch (error) {
+          errors.push(file.name + ' — ' + error.message);
+        }
+      }
+      if (markers.length) {
+        body.setRangeText('\n\n' + markers.join('\n\n') + '\n\n', cursor, cursor, 'end');
+      }
+      notice.textContent = [
+        markers.length ? 'Images inserted. Save draft or publish to keep your changes.' : '',
+        ...errors
+      ].filter(Boolean).join(' ');
+    } finally {
+      upload.value = '';
+      upload.disabled = body.readOnly = false;
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  });
+}
+
+const previewButton = document.querySelector('#preview');
+if (previewButton) previewButton.addEventListener('click', async () => {
+  notice.textContent = 'Retrieving preview…';
+  previewButton.disabled = true;
+  try {
+    const data = await postForm('/admin/preview-link', new URLSearchParams({ link: form.elements.link.value }));
+    const preview = document.querySelector('#linkcard');
+    preview.replaceChildren();
+    preview.hidden = false;
+    if (data.image) {
+      const image = document.createElement('img');
+      image.src = data.image;
+      image.alt = '';
+      preview.append(image);
+    }
+    for (const [tag, text] of [['h2', data.title], ['p', data.description || data.link]]) {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      preview.append(element);
+    }
+    notice.textContent = 'Preview ready.';
+  } catch (error) {
+    notice.textContent = error.message;
+  } finally {
+    previewButton.disabled = false;
+  }
+});
+
+document.querySelectorAll('[data-format]').forEach(button => button.addEventListener('click', () => {
+  const start = body.selectionStart;
+  const end = body.selectionEnd;
+  const marker = button.dataset.format;
+  body.setRangeText(marker + body.value.slice(start, end) + marker, start, end, 'end');
+  body.focus();
+}));`;
+function editor(p){const link=p.kind==='link';return '<h1>'+(link?'Repost article':'Blog post')+'</h1><form id="editor" method="post" action="/admin/save"><input type="hidden" name="id" value="'+esc(p.id)+'">'+(link?'<label for="link">Article URL</label><input id="link" name="link" type="url" required value="'+esc(p.link)+'"><div class="actions"><button type="button" id="preview" class="secondary">Preview link</button></div><div id="linkcard" class="panel body" hidden></div>':'<label for="title">Title</label><input id="title" name="title" maxlength="200" required value="'+esc(p.title)+'"><label for="body">Article text</label><div class="actions"><button type="button" class="secondary" data-format="**">Bold</button><button type="button" class="secondary" data-format="*">Italic</button></div><textarea id="body" name="body" maxlength="50000">'+esc(p.body)+'</textarea><label for="upload">Insert image at cursor</label><input id="upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><p class="muted">Large JPEG, PNG and WebP images are resized when needed. GIFs must be 1.5 MB or less. Add alt text inside the image marker brackets.</p>')+'<p id="notice" aria-live="polite"></p><div class="actions"><button name="action" value="draft" class="secondary"'+(link?'':' formnovalidate')+'>Save draft</button><button name="action" value="publish">Publish</button></div></form><p><a href="/admin">Back to posts</a></p>'}
 const redirect=p=>new Response(null,{status:303,headers:{Location:p,'Cache-Control':'no-store'}});
 export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname,admin=p==='/admin'||p.startsWith('/admin/');try{
 if(admin){if(!env.ADMIN_PASSWORD||env.ADMIN_PASSWORD.length<20)return page('Setup','<h1>Configure ADMIN_PASSWORD secret first.</h1>',503,true);if(!await auth(req,env))return new Response('Authentication required',{status:401,headers:{'WWW-Authenticate':'Basic realm="Blog administration", charset="UTF-8"','Cache-Control':'no-store'}});if(req.method==='POST'&&req.headers.get('Origin')!==u.origin)return new Response('Forbidden',{status:403})}
@@ -22,7 +140,7 @@ if(p==='/admin'&&req.method==='GET'){const {results}=await env.DB.prepare("SELEC
 if(p==='/admin/new'&&req.method==='GET'){return page('New post','<h1>Start a new post</h1><form method="post" action="/admin/new"><input type="hidden" name="kind" value="'+(u.searchParams.get('kind')==='link'?'link':'blog')+'"><button>Create draft</button></form>',200,true)}
 if(p==='/admin/new'&&req.method==='POST'){const f=await req.formData(),id=crypto.randomUUID(),now=new Date().toISOString(),kind=f.get('kind')==='link'?'link':'blog';await sql(env,"INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",id,kind,'','','','','','','draft',now,now,null).run();return redirect('/admin/edit/'+id)}
 if((p.startsWith('/admin/edit/')||p.startsWith('/admin/view/'))&&req.method==='GET'){const x=await sql(env,'SELECT * FROM posts WHERE id=?',p.split('/').pop()).first();return x?page(x.title||'Edit post',p.startsWith('/admin/view/')?card(x,true):editor(x),200,true,editorScript):page('Not found','<h1>Not found</h1>',404,true)}
-if(p==='/admin/upload'&&req.method==='POST'){if(Number(req.headers.get('Content-Length')||0)>1600000)return json({error:'Image too large'},413);const f=await req.formData(),file=f.get('image'),pid=String(f.get('id')||'');if(!file||typeof file==='string'||file.size>1500000)return json({error:'Invalid image or image exceeds 1.5 MB'},400);const a=new Uint8Array(await file.arrayBuffer()),head=String.fromCharCode(...a.slice(0,12));let mime='';if(a[0]===255&&a[1]===216&&a[2]===255)mime='image/jpeg';else if(a[0]===137&&head.slice(1,4)==='PNG')mime='image/png';else if(head.startsWith('GIF87a')||head.startsWith('GIF89a'))mime='image/gif';else if(head.startsWith('RIFF')&&head.slice(8,12)==='WEBP')mime='image/webp';if(!mime)return json({error:'Unsupported image format'},400);const row=await sql(env,"SELECT id FROM posts WHERE id=? AND kind='blog'",pid).first();if(!row)return json({error:'Draft not found'},404);const id=crypto.randomUUID();await sql(env,'INSERT INTO photos VALUES (?,?,?,?)',id,pid,mime,a.buffer).run();return json({id})}
+if(p==='/admin/upload'&&req.method==='POST'){if(Number(req.headers.get('Content-Length')||0)>1600000)return json({error:'Image too large'},413);const f=await req.formData(),file=f.get('image'),pid=String(f.get('id')||'');if(!file||typeof file==='string'||file.size>maxPhotoBytes)return json({error:'Invalid image or image exceeds 1.5 MB'},400);const a=new Uint8Array(await file.arrayBuffer()),head=String.fromCharCode(...a.slice(0,12));let mime='';if(a[0]===255&&a[1]===216&&a[2]===255)mime='image/jpeg';else if(a[0]===137&&head.slice(1,4)==='PNG')mime='image/png';else if(head.startsWith('GIF87a')||head.startsWith('GIF89a'))mime='image/gif';else if(head.startsWith('RIFF')&&head.slice(8,12)==='WEBP')mime='image/webp';if(!mime)return json({error:'Unsupported image format'},400);const row=await sql(env,"SELECT id FROM posts WHERE id=? AND kind='blog'",pid).first();if(!row)return json({error:'Draft not found'},404);const id=crypto.randomUUID();await sql(env,'INSERT INTO photos VALUES (?,?,?,?)',id,pid,mime,a.buffer).run();return json({id})}
 if(p==='/admin/preview-link'&&req.method==='POST'){const f=await req.formData();try{return json(await preview(String(f.get('link')||''),env))}catch(e){return json({error:e.message},400)}}
 if(p==='/admin/save'&&req.method==='POST'){const f=await req.formData(),id=String(f.get('id')||''),x=await sql(env,'SELECT * FROM posts WHERE id=?',id).first();if(!x)return page('Not found','<h1>Draft not found</h1>',404,true);const publish=f.get('action')==='publish',now=new Date().toISOString();let d={title:String(f.get('title')||'').trim(),body:String(f.get('body')||''),link:'',description:'',image:'',site:''};if(x.kind==='link'){try{d={...await preview(String(f.get('link')||''),env),body:''}}catch(e){return page('Invalid link','<p>'+esc(e.message)+'</p>',400,true)}}else if(d.title.length>200||d.body.length>50000||(publish&&!d.title))return page('Invalid post','<p>Check title and text length.</p>',400,true);await sql(env,'UPDATE posts SET title=?,body=?,link=?,description=?,image=?,site=?,status=?,updated=?,published=? WHERE id=?',d.title,d.body,d.link,d.description,d.image,d.site,publish?'published':'draft',now,publish?(x.published||now):null,id).run();return redirect('/admin')}
 if(admin)return page('Not found','<h1>Not found</h1>',404,true);if(req.method!=='GET')return new Response('Method not allowed',{status:405});

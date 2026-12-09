@@ -10,7 +10,7 @@ Two post types: original articles with inline uploaded photos, and standalone UR
 5. Visit the Worker URL, then /admin. Username admin, password as configured. Use a private browser window and close it after administration; browser Basic Auth has no logout button.
 6. Create a draft, write text, position your cursor, select an image, then save or publish. For reposts, paste the URL and publish. Verify that drafts are not public and images and previews display correctly.
 
-Images are stored in D1, up to 1.5 MB each (JPEG, PNG, WebP, GIF). The editor uses lightweight Markdown-style formatting and image markers rather than a full WYSIWYG editor. Save draft unpublishes an existing post. GitHub stores code, not article data; export D1 periodically. Configure rate limiting for /admin if available.
+Images are stored in D1, up to 1.5 MB each. The editor resizes larger JPEG, PNG and WebP images in the browser before uploading. GIFs retain their animation and must already fit the limit. The editor uses lightweight Markdown-style formatting and image markers rather than a full WYSIWYG editor. Save draft unpublishes an existing post. GitHub stores code, not article data; export D1 periodically. Configure rate limiting for /admin if available.
 
 ## Check locally
 npm install
