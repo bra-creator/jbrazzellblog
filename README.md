@@ -10,7 +10,7 @@ Two post types: original articles with inline uploaded photos, and standalone UR
 5. Visit the Worker URL, then /admin. Username admin, password as configured. Use a private browser window and close it after administration; browser Basic Auth has no logout button.
 6. Create a draft, write text, position your cursor, select an image, then save or publish. For reposts, paste the URL and publish. Verify that drafts are not public and images and previews display correctly.
 
-Images are stored in D1, up to 1.5 MB each. The editor resizes larger JPEG, PNG and WebP images in the browser before uploading. GIFs retain their animation and must already fit the limit. The editor uses lightweight Markdown-style formatting and image markers rather than a full WYSIWYG editor. Save draft unpublishes an existing post. GitHub stores code, not article data; export D1 periodically. Configure rate limiting for /admin if available.
+Images are stored in D1, up to 1.5 MB each. The editor resizes larger JPEG, PNG and WebP images in the browser before uploading. GIFs retain their animation and must already fit the limit. The visual editor supports formatted text and inline photos; older Markdown-style posts are converted on the next save. Save draft unpublishes an existing post. GitHub stores code, not article data; export D1 periodically. Configure rate limiting for /admin if available.
 
 ## Check locally
 npm install
@@ -39,3 +39,8 @@ Open /admin/settings to edit the blog title and subtitle. Defaults are the reque
 
 ## Comments
 Published blog posts and reposts accept public plain-text comments with a display name, no account or email address required. Comments appear immediately. The homepage links to each post's comment section. Open /admin/comments to review and permanently delete comments. Admin authentication and same-origin checks apply to deletion. Comments are escaped, limited to 2,000 characters, and protected by a honeypot and hourly rate limits (five per IP and 100 globally). Temporary pseudonymous rate-limit records expire within two hours and are cleaned on comment submission and hourly cron. The comment database tables are created automatically. Test comment submission, rendering, and deletion on the deployed site; verify anonymous requests cannot delete comments and draft posts do not accept comments.
+
+## Visual editor and iPhone sharing
+Use the administration dashboard to create a blog post. The visual editor supports headings, emphasis, lists, quotations, links, undo/redo, inline images, and preview. Unsaved changes are backed up locally on the current device, not synced across devices; save drafts to sync them through D1. Pasted text is plain text for safety. Photos are resized when the browser supports decoding them; unsupported HEIC files may need conversion to JPEG. Existing posts remain readable. Test on iPhone Safari and desktop before relying on it for long articles.
+
+To share an article from iPhone, create a shortcut named Repost to my blog, enable Show in Share Sheet, receive URLs and Safari webpages, extract URLs from Shortcut Input, URL Encode the first URL, then use a Text action containing https://jbrazzellblog.barnie-razzell.workers.dev/admin/share?url= followed by the URL-encoded variable. Add Open URLs with the Text output. The page requires the normal admin login and an explicit Publish repost or Save draft action. GET never publishes content. Some apps do not expose public article URLs; those cannot be reposted directly. No password is stored in the shortcut.
